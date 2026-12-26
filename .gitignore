@@ -1,0 +1,28 @@
+# MATLAB temporary & backup files
+*.asv
+*.m~
+*.mex*
+*.slxc
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+
+# Python & OS clutter
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Local archives & duplicate draft PDFs
+*.zip
+report/CIE478_IEEE80211a_Report.pdf
+report/CIE478_IEEE80211a_Report.tex
+report/CIE478_IEEE80211a_Report_202200594.pdf

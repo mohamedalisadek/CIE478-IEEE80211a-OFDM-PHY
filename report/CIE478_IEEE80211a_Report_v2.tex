@@ -1,0 +1,587 @@
+\documentclass[11pt,a4paper]{report}
+
+% --- Page Geometry & Typography (Clean Academic Format) ---
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+
+% --- Tables, Graphics, Listings, Headings ---
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+
+% --- Inline Chapter & Section Headings ---
+\renewcommand{\bibname}{References}
+\makeatletter
+\titleformat{\chapter}[hang]{\Large\bfseries}{\@chapapp\ \thechapter\quad}{0pt}{}
+\makeatother
+\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+\titleformat{\section}{\large\bfseries}{\thesection\quad}{0pt}{}
+\titlespacing*{\section}{0pt}{11pt plus 3pt minus 2pt}{4pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection\quad}{0pt}{}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{3pt}
+
+% --- Captions & Numbering ---
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1.5em}
+\numberwithin{equation}{chapter}
+\numberwithin{figure}{chapter}
+\numberwithin{table}{chapter}
+
+% --- Clean Monochrome MATLAB Listings ---
+\lstdefinestyle{matlabclean}{
+    language=Matlab,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\bfseries,
+    commentstyle=\itshape\color{black!65},
+    stringstyle=\color{black!80},
+    frame=lines,
+    framerule=0.5pt,
+    rulecolor=\color{black!40},
+    aboveskip=6pt,
+    belowskip=6pt,
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=4,
+    showstringspaces=false,
+    xleftmargin=6pt,
+    xrightmargin=6pt,
+    morekeywords={fi,fimath,poly2trellis,convenc,vitdec,fftshift,repelem,bitget,assert}
+}
+\lstset{style=matlabclean}
+
+\pagestyle{plain}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE PAGE
+% ==============================================================================
+\pagenumbering{Alph}
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{0.7cm}
+{\large University of Science and Technology\\
+Zewail City\par}
+
+\vspace{1.2cm}
+{\normalsize CIE 478: Advanced Wireless Communications\\
+Lab Project Report (Labs 8, 9, and 10)\par}
+
+\vspace{2.2cm}
+{\LARGE\bfseries Implementation and Performance Comparison of the\\
+IEEE 802.11a OFDM Physical Layer:\\[4pt]
+Random vs.\ Frame-Structured Data in Floating- and Fixed-Point\par}
+
+\vspace{2.2cm}
+\small
+\begin{tabular}{ll}
+\toprule
+Field & Details \\
+\midrule
+Student Name & Mohammed Ali \\
+Student ID & 202200594 \\
+MATLAB Codebase & \texttt{IEEE\_80211a\_Labs/} (\texttt{phy/}, \texttt{lab8\_run.m}, \texttt{lab9\_run.m}, \texttt{lab10\_run.m}) \\
+Test File & \texttt{test\_file\_1.txt} (152,138 bytes, split into 153 frames of up to 1,000 bytes) \\
+\bottomrule
+\end{tabular}
+
+\vfill
+{\normalsize
+Instructor: Dr.\ Mahmoud Abdelaziz\\
+Teaching Assistants: Eng.\ Ahmed Tarek, Eng.\ Aya Shehata\\
+Date: December 2026\par}
+\vspace*{0.7cm}
+\end{titlepage}
+
+% ==============================================================================
+% FRONT MATTER (ROMAN NUMERALS)
+% ==============================================================================
+\pagenumbering{roman}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+In this report, we implement and evaluate the IEEE~802.11a OFDM physical layer in MATLAB across Labs~8, 9, and~10 using one shared codebase (\texttt{phy/}). The system supports all eight standard data rates from 6 to 54~Mbps (BPSK, QPSK, 16-QAM, and 64-QAM with convolutional coding rates $1/2$, $2/3$, and $3/4$), scrambling, interleaving, 64-point IFFT/FFT modulation with a 16-sample cyclic prefix, STS/LTS preamble synchronization, channel estimation, and both Zero-Forcing (ZF) and Wiener equalization.
+
+The main goal of the experiments is to compare key design choices and support practical system decisions over a 4-tap frequency-selective indoor channel. Specifically, we evaluate: (1)~all eight modulation and coding modes, (2)~ZF versus Wiener equalization at 54~Mbps, (3)~random binary data versus frame-structured ASCII text (\texttt{test\_file\_1.txt}) inside the same PPDU frame, and (4)~floating-point (\texttt{double}) versus fixed-point (\texttt{sfix16}, plus a word-length sweep down to 8 bits) on the exact same pipeline.
+
+The results show 0 bit and 0 byte errors in all 16 noiseless full-file tests (8 rates in both float and fixed-point). At 54~Mbps and 20~dB SNR, Wiener equalization reduces the BER by $2.65\times$ compared to ZF ($3.68\times 10^{-3}$ vs.\ $9.75\times 10^{-3}$). When the scrambler is active, framed ASCII text gives almost the same BER as random bits, whereas estimating the channel from the noisy LTS preamble adds a $1.2\text{--}1.5\text{ dB}$ SNR penalty compared to an ideal known channel. Finally, \texttt{sfix16} (and \texttt{sfix12}) stays within $<0.2\text{ dB}$ of floating-point across all rates while saving major chip area, power, and memory, which makes fixed-point the right choice for real Wi-Fi hardware.
+
+\vspace{1em}
+\noindent\textbf{Keywords:} IEEE 802.11a, OFDM, PPDU frame, Zero-Forcing, Wiener equalization, random vs.\ text payload, floating-point vs.\ fixed-point, hardware constraints.
+
+\tableofcontents
+
+% ==============================================================================
+% MAIN MATTER (ARABIC NUMERALS)
+% ==============================================================================
+\clearpage
+\pagenumbering{arabic}
+
+% ------------------------------------------------------------------------------
+% CHAPTER 1: MODE SCHEMES COMPARISON
+% ------------------------------------------------------------------------------
+\chapter{Comparison of IEEE 802.11a Mode Schemes}
+
+\section{System Parameters and the Eight Modes}
+IEEE~802.11a operates over a 20~MHz channel ($T_s = 50\text{ ns}$) and splits it into $N_{\text{FFT}} = 64$ orthogonal subcarriers ($\Delta F = 312.5\text{ kHz}$, $T_{\text{FFT}} = 3.2~\mu\text{s}$)~\cite{ieee80211a,goldsmith}. Adding a 16-sample cyclic prefix ($T_{\text{GI}} = 0.8~\mu\text{s}$) gives an OFDM symbol duration of $T_{\text{SYM}} = 4.0~\mu\text{s}$ (80 samples) and prevents inter-symbol interference (ISI) when the indoor delay spread is below $0.8~\mu\text{s}$. Of the 64 subcarriers, 48 carry data, 4 carry pilots ($\pm 21, \pm 7$), and 12 are null tones (DC and guard bands)~\cite{handout}.
+
+Because wireless channel quality changes with distance and obstacles, IEEE~802.11a defines eight combinations of modulation (BPSK, QPSK, 16-QAM, 64-QAM) and convolutional code rate ($R \in \{1/2, 2/3, 3/4\}$), shown in Table~\ref{tab:modes}. Each constellation is scaled by $K_{\text{mod}}$ to keep average transmit power equal to 1.
+
+\begin{table}[H]
+\centering
+\caption{IEEE 802.11a rate-dependent parameters (\texttt{phy/phy\_config.m}; $^*$ indicates mandatory rates).}
+\label{tab:modes}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{rllrrrrrrrc}
+\toprule
+Rate & SIGNAL & Mod. & Code & $N_{\text{BPSC}}$ & $N_{\text{CBPS}}$ & $N_{\text{DBPS}}$ & $K_{\text{mod}}$ & $d_{\min}$ & $d_{\text{free}}$ & Info bits / \\
+(Mbps) & $R_1$--$R_4$ & & $R$ & & & & & & & data tone \\
+\midrule
+ 6$^*$ & \texttt{1101} & BPSK   & $1/2$ & 1 &  48 &  24 & $1.0000$ & $2.0000$ & 10 & 0.50 \\
+ 9     & \texttt{1111} & BPSK   & $3/4$ & 1 &  48 &  36 & $1.0000$ & $2.0000$ &  5 & 0.75 \\
+12$^*$ & \texttt{0101} & QPSK   & $1/2$ & 2 &  96 &  48 & $0.7071$ & $1.4142$ & 10 & 1.00 \\
+18     & \texttt{0111} & QPSK   & $3/4$ & 2 &  96 &  72 & $0.7071$ & $1.4142$ &  5 & 1.50 \\
+24$^*$ & \texttt{1001} & 16-QAM & $1/2$ & 4 & 192 &  96 & $0.3162$ & $0.6325$ & 10 & 2.00 \\
+36     & \texttt{1011} & 16-QAM & $3/4$ & 4 & 192 & 144 & $0.3162$ & $0.6325$ &  5 & 3.00 \\
+48     & \texttt{0001} & 64-QAM & $2/3$ & 6 & 288 & 192 & $0.1543$ & $0.3086$ &  6 & 4.00 \\
+54     & \texttt{0011} & 64-QAM & $3/4$ & 6 & 288 & 216 & $0.1543$ & $0.3086$ &  5 & 4.50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results Discussion and Mode-Selection Decision}
+Figure~\ref{fig:all_modes_float} compares the floating-point BER of all eight modes over the 4-tap indoor channel (25 frames of 1,000 bytes per SNR point, using LTS channel estimation and Wiener equalization).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_all_modes_float.pdf}
+\caption{BER vs.\ received SNR for all eight IEEE 802.11a modes in floating-point (\texttt{lab8\_run.m}).}
+\label{fig:all_modes_float}
+\end{figure}
+
+From Table~\ref{tab:modes} and Figure~\ref{fig:all_modes_float}, we can see a clear tradeoff between \textbf{data rate} and \textbf{required SNR}:
+\begin{itemize}[leftmargin=1.6em, itemsep=2pt]
+    \item \textbf{Modulation order ($d_{\min}$):} As modulation order grows from BPSK to 64-QAM at fixed transmit power, the minimum distance between constellation points drops from $2.00$ to $0.31$. As a result, higher rates shift to the right and need higher SNR to decode cleanly (zero errors out of 200,000 bits are reached at 6~dB for 6~Mbps, 14~dB for 24~Mbps, 18~dB for 36~Mbps, and 26~dB for 54~Mbps).
+    \item \textbf{Code rate ($d_{\text{free}}$):} Puncturing from $r=1/2$ ($d_{\text{free}} = 10$) to $r=3/4$ ($d_{\text{free}} = 5$) increases throughput by $50\%$, but costs about $3\text{--}4\text{ dB}$ of SNR margin in every modulation pair.
+    \item \textbf{Why 12~Mbps beats 9~Mbps:} On the left side of Figure~\ref{fig:all_modes_float}, \textbf{12~Mbps (QPSK, $r=1/2$)} achieves about $1\text{ dB}$ \emph{better} BER than \textbf{9~Mbps (BPSK, $r=3/4$)} even though it is $33\%$ faster (at 6~dB, BER is $2.65\times 10^{-4}$ for 12~Mbps vs.\ $1.17\times 10^{-3}$ for 9~Mbps). This happens because QPSK uses two orthogonal BPSK axes ($I$ and $Q$) with the same bit error probability per bit energy ($E_b/N_0$) as BPSK, while keeping the stronger $r=1/2$ code instead of punctured $r=3/4$.
+\end{itemize}
+
+\paragraph{Design decision.} Based on Figure~\ref{fig:all_modes_float}, a practical Wi-Fi rate-adaptation scheme should select \textbf{6~Mbps} below 6~dB, jump directly to \textbf{12~Mbps} around 6--10~dB (skipping 9~Mbps since 12~Mbps is both faster and more reliable), use \textbf{18--36~Mbps} between 10 and 18~dB, and only switch to \textbf{48--54~Mbps} when received SNR exceeds 20--24~dB.
+
+% ------------------------------------------------------------------------------
+% CHAPTER 2: FRAME STRUCTURE AND TEXT-TO-BIT CONVERSION
+% ------------------------------------------------------------------------------
+\chapter{Frame Structure and Text-to-Bit Conversion}
+
+\section{From Text File to 1,000-Byte PPDU Frames}
+To transmit real data instead of raw bits, \texttt{phy/text\_to\_frames.m} and \texttt{phy/build\_ppdu\_frame.m} convert \texttt{test\_file\_1.txt} into standard frames in four steps~\cite{handout}:
+\begin{enumerate}[leftmargin=1.8em, itemsep=1pt, topsep=2pt]
+    \item \textbf{Read ASCII bytes:} Read \texttt{test\_file\_1.txt} as 8-bit unsigned integers (\texttt{uint8}), giving 152,138 bytes.
+    \item \textbf{Segment into 1,000-byte packets:} Divide the file into 153 segments (152 segments of 1,000 bytes and one final segment of 138 bytes).
+    \item \textbf{Byte-to-bit conversion (LSB-first):} Convert each byte $B$ into 8 bits from LSB ($b_0$) to MSB ($b_7$) via $b_m = \lfloor B / 2^m \rfloor \bmod 2$. For instance, the first character of \texttt{test\_file\_1.txt} is a space (\texttt{' '}, ASCII 32), which becomes \texttt{[0 0 0 0 0 1 0 0]}. A 1,000-byte segment gives $N_{\text{bits}} = 8{,}000$ bits.
+    \item \textbf{Tail and pad bits:} Append 6 zero tail bits (to reset the $K=7$ encoder to state \texttt{000000}) and $N_{\text{pad}}$ pad bits so the DATA field fills an exact integer number of OFDM symbols:
+    $N_{\text{sym}} = \lceil (N_{\text{bits}} + 6) / N_{\text{DBPS}} \rceil$ and $N_{\text{pad}} = N_{\text{sym}} N_{\text{DBPS}} - (N_{\text{bits}} + 6)$.
+\end{enumerate}
+
+\section{Frame Structure: \texorpdfstring{$\text{Frame} = \text{Preamble} + \text{SIGNAL} + \text{DATA}$}{Frame = Preamble + SIGNAL + DATA}}
+Each segment is encapsulated into the PPDU structure in Figure~\ref{fig:ppdu_tikz}:
+\begin{itemize}[leftmargin=1.6em, itemsep=1pt, topsep=2pt]
+    \item \textbf{Preamble (320 samples / $16~\mu\text{s}$):} Consists of the \textbf{STS} (160 samples, 10 repetitions of a 16-sample sequence) for packet detection and coarse timing, followed by the \textbf{LTS} (32-sample guard interval + two identical 64-sample known symbols $T_1, T_2$) for fine timing and channel estimation.
+    \item \textbf{SIGNAL (80 samples / $4~\mu\text{s}$, 24 bits):} Carries \texttt{RATE} (4~b), Reserved (\texttt{0}), \texttt{LENGTH} (12~b, LSB-first), even \texttt{PARITY} (1~b), and 6 \texttt{TAIL} zeros. It is always sent at \textbf{BPSK, $r=1/2$, unscrambled} so the receiver can decode the packet rate and length reliably before demodulating DATA.
+    \item \textbf{DATA ($80 N_{\text{sym}}$ samples):} Carries the scrambled, encoded, and interleaved user bits at the rate indicated in SIGNAL. For segment~1 at 36~Mbps (1,000 bytes), $N_{\text{sym}} = 56$ symbols ($N_{\text{pad}} = 58$), giving $160 + 160 + 80 + 56\times 80 = 4{,}880$ samples ($244~\mu\text{s}$).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.90\textwidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize]
+    \draw[fill=gray!12, draw=black, line width=0.65pt] (0,1.9) rectangle (3.7,2.85)
+        node[midway,align=center]{\textbf{STS} ($t_1\dots t_{10}$)\\160 samp ($8~\mu\text{s}$)};
+    \draw[fill=gray!22, draw=black, line width=0.65pt] (3.7,1.9) rectangle (8.1,2.85)
+        node[midway,align=center]{\textbf{LTS} ($\text{GI2}+T_1+T_2$)\\$32+64+64=160$ samp ($8~\mu\text{s}$)};
+    \draw[fill=white, draw=black, line width=0.8pt] (8.1,1.9) rectangle (11.7,2.85)
+        node[midway,align=center]{\textbf{SIGNAL} (80 samp, $4~\mu\text{s}$)\\BPSK, $r=1/2$, unscrambled};
+    \draw[fill=gray!8, draw=black, line width=0.65pt] (11.7,1.9) rectangle (16.4,2.85)
+        node[midway,align=center]{\textbf{DATA} ($N_{\text{sym}}$ OFDM symbols)\\$80 N_{\text{sym}}$ samp (mode in SIGNAL)};
+
+    \draw[line width=0.6pt] (0,3.0) -- (0,3.12) -- (8.1,3.12) -- (8.1,3.0);
+    \node[above, font=\footnotesize\bfseries] at (4.05,3.12) {Preamble (320 samples = $16~\mu\text{s}$)};
+    \draw[line width=0.6pt] (8.1,3.0) -- (8.1,3.12) -- (16.4,3.12) -- (16.4,3.0);
+    \node[above, font=\footnotesize\bfseries] at (12.25,3.12) {Coded OFDM Payload};
+
+    \draw[dashed, color=black!60, line width=0.6pt] (8.1,1.9) -- (1.3,1.0);
+    \draw[dashed, color=black!60, line width=0.6pt] (11.7,1.9) -- (15.1,1.0);
+
+    \draw[fill=gray!18, draw=black] (1.3,0.15) rectangle (3.8,1.0) node[midway,align=center]{\textbf{RATE} (4 b)\\bits 0--3};
+    \draw[fill=gray!6,  draw=black] (3.8,0.15) rectangle (5.0,1.0) node[midway,align=center]{\textbf{R} (1 b)\\bit 4};
+    \draw[fill=white,   draw=black] (5.0,0.15) rectangle (10.3,1.0) node[midway,align=center]{\textbf{LENGTH} (12 b, LSB first)\\bits 5--16};
+    \draw[fill=gray!18, draw=black] (10.3,0.15) rectangle (11.6,1.0) node[midway,align=center]{\textbf{P} (1 b)\\bit 17};
+    \draw[fill=gray!6,  draw=black] (11.6,0.15) rectangle (15.1,1.0) node[midway,align=center]{\textbf{TAIL} (6 zeros)\\bits 18--23};
+\end{tikzpicture}%
+}
+\caption{IEEE 802.11a PPDU frame structure and 24-bit \texttt{SIGNAL} field (\texttt{phy/build\_ppdu\_frame.m}).}
+\label{fig:ppdu_tikz}
+\end{figure}
+
+\begin{lstlisting}[caption={Byte-to-bit conversion and SIGNAL header assembly (\texttt{phy/build\_ppdu\_frame.m}).},label={lst:frame}]
+bitMat      = mod(floor(double(bytesCol) ./ (2.^(0:7))), 2); % LSB-first bits
+payloadBits = reshape(bitMat.', [], 1);
+lenBits     = mod(floor(numBytes ./ (2.^(0:11))), 2).';      % 12-bit LENGTH
+sig17       = [cfg.mode.rateBits(:); 0; lenBits];
+signalBits  = [sig17; mod(sum(sig17), 2); zeros(6, 1)];      % 24-bit SIGNAL
+N_sym       = ceil((length(payloadBits) + 6) / cfg.mode.N_DBPS);
+N_pad       = N_sym * cfg.mode.N_DBPS - (length(payloadBits) + 6);
+\end{lstlisting}
+
+% ------------------------------------------------------------------------------
+% CHAPTER 3: TX, CHANNEL, RX AND EQUALIZER COMPARISON
+% ------------------------------------------------------------------------------
+\chapter{TX, Channel, RX Chain, and Equalizer Comparison}
+
+\section{Overview of the End-to-End Pipeline}
+Figure~\ref{fig:tx_ch_rx} shows the full transceiver implemented in \texttt{phy/ofdm\_tx.m}, \texttt{phy/wireless\_channel.m}, and \texttt{phy/ofdm\_rx.m}. Both floating-point and fixed-point tests run through this exact same chain.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+    blk/.style={rectangle, draw=black, fill=white, line width=0.65pt,
+                minimum height=0.92cm, text width=2.2cm, align=center, font=\scriptsize},
+    cblk/.style={blk, fill=gray!14, font=\scriptsize\bfseries},
+    arr/.style={-{Stealth[length=2mm]}, line width=0.65pt},
+    dim/.style={font=\tiny, align=center}
+]
+    \node[blk] (scr) {Scrambler\\($x^7{+}x^4{+}1$)\\+ 6-Tail Zero};
+    \node[blk, right=0.8cm of scr] (fec) {FEC ($K{=}7$)\\\& Puncture\\($1/2, 2/3, 3/4$)};
+    \node[blk, right=0.8cm of fec] (int) {2-Stage Block\\Interleaver\\($N_{\text{CBPS}}$)};
+    \node[blk, right=0.8cm of int] (map) {Gray Mapper\\($K_{\text{mod}}$)\\+ 64-Grid};
+    \node[blk, right=0.8cm of map] (ifft) {Unitary IFFT\\($\times\sqrt{64}$) + CP\\+ Preamble};
+
+    \node[cblk, below=0.8cm of ifft] (ch) {4-Tap FIR $h$\\+ Complex AWGN\\(double RF)};
+
+    \node[blk, below=0.8cm of ch] (sync) {STS/LTS Sync\\CP Strip \& FFT\\($/\sqrt{64}$)};
+    \node[blk, left=0.8cm of sync] (est) {2-Sym LS $\hat{H}_k$\\\& Blind $\hat{\sigma}_w^2$\\+ SIGNAL Dec.};
+    \node[blk, left=0.8cm of est] (eq) {ZF or Unbiased\\Wiener EQ\\($\div \mu_k$)};
+    \node[blk, left=0.8cm of eq] (demap) {Max-Log LLR\\($\times|\hat{H}_k|^2$)\\+ Deinterleave};
+    \node[blk, left=0.8cm of demap] (vit) {Viterbi Dec.\\(unquant/6-b)\\+ Descrambler};
+
+    \draw[arr] ($(scr.west)+(-0.75,0)$) -- node[above,dim]{PPDU\\DATA} (scr.west);
+    \draw[arr] (scr) -- (fec);
+    \draw[arr] (fec) -- (int);
+    \draw[arr] (int) -- (map);
+    \draw[arr] (map) -- (ifft);
+    \draw[arr] (ifft) -- node[right,dim]{$400{+}80N_{\text{sym}}$} (ch);
+    \draw[arr] (ch) -- (sync);
+    \draw[arr] (sync) -- (est);
+    \draw[arr] (est) -- (eq);
+    \draw[arr] (eq) -- (demap);
+    \draw[arr] (demap) -- (vit);
+    \draw[arr] (vit.west) -- node[above,dim]{$\hat{b}$\\(bytes)} ($(vit.west)+(-0.75,0)$);
+\end{tikzpicture}%
+}
+\caption{End-to-end IEEE 802.11a transceiver pipeline (\texttt{phy/ofdm\_tx.m}, \texttt{wireless\_channel.m}, \texttt{ofdm\_rx.m}).}
+\label{fig:tx_ch_rx}
+\end{figure}
+
+\begin{itemize}[leftmargin=1.6em, itemsep=2pt]
+    \item \textbf{Transmitter:} Scrambles the DATA bits using $S(x) = x^7 + x^4 + 1$ (keeping only the 6 tail bits zeroed after scrambling, per IEEE~802.11a~\S17.3.5.2, so the pad bits stay randomized and do not cause a peak amplitude spike in the last symbol), applies $K=7$ convolutional coding ($[133, 171]_8$) with puncturing, runs the two-stage block interleaver to spread burst errors across subcarriers, maps bits to Gray-coded QAM symbols, inserts 4 pilots into the 64-bin FFT grid ($\mathrm{bin}(m) = (m \bmod 64) + 1$), takes a unitary IFFT (\texttt{ifft*sqrt(64)}, $\text{RMS} = 0.901$), adds the 16-sample CP, and prepends STS, LTS, and SIGNAL.
+    \item \textbf{Channel:} Filters the signal through the unit-energy 4-tap indoor channel $h = [0.8208+0.2052j,$ $0.4104+0.1026j,$ $0.2052+0.2052j,$ $0.1026+0.1026j]^T$ (delay spread $0.15~\mu\text{s} < 0.80~\mu\text{s}$ CP, so zero ISI) and adds matched-seed complex AWGN.
+    \item \textbf{Receiver:} Detects packet start via STS lag-16 autocorrelation and 2-symbol LTS matched filtering, averages the two LTS FFTs to estimate the channel $\hat{H}[k] = \tfrac{1}{2}(L_1[k]+L_2[k])/L_{\text{ref}}[k]$, and takes their difference to estimate noise variance blindly: $\hat{\sigma}_w^2 = \frac{1}{104}\sum_{k\in\text{active}} |L_1[k] - L_2[k]|^2$. After decoding SIGNAL, DATA tones are equalized using either ZF or Wiener:
+    \begin{equation}
+        W_{\text{ZF}}[k] = \frac{\hat{H}^*[k]}{|\hat{H}[k]|^2 + \epsilon}, \quad
+        W_{\text{W}}[k]  = \frac{\hat{H}^*[k]}{|\hat{H}[k]|^2 + \hat{\sigma}_w^2}, \quad
+        \mu_k = \frac{|\hat{H}[k]|^2}{|\hat{H}[k]|^2 + \hat{\sigma}_w^2}.
+        \label{eq:eq_w}
+    \end{equation}
+    For Wiener, dividing by $\mu_k$ removes the amplitude shrinkage before soft Max-Log LLR demapping, and multiplying LLRs by $|\hat{H}[k]|^2$ gives lower confidence to faded subcarriers before deinterleaving, Viterbi decoding, and descrambling.
+\end{itemize}
+
+\section{Channel Behavior and ZF vs.\ Wiener Results (Deliverables 4b \& 4c)}
+Figure~\ref{fig:ch_response} shows the frequency response of the 4-tap channel. Across the 52 active subcarriers, the channel is clearly \textbf{frequency-selective} with a $10.15\text{ dB}$ swing: tones near $+0.6\text{ MHz}$ are boosted to $+4.58\text{ dB}$, while tones near $+6.25\text{ MHz}$ drop into a deep $-5.57\text{ dB}$ fade ($|H|^2 \approx 0.277$), along with a $-29^\circ$ to $+49^\circ$ phase shift.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig_ch_response.pdf}
+\caption{Magnitude and phase response of the 4-tap indoor channel (\texttt{lab8\_run.m}).}
+\label{fig:ch_response}
+\end{figure}
+
+Figures~\ref{fig:zf_wiener_ber} and~\ref{fig:zf_wiener_const} compare ZF and Wiener equalization on this channel at 54~Mbps (64-QAM, $r=3/4$, 30 frames/SNR).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/fig_zf_vs_wiener.pdf}
+\caption{Deliverable 4b: ZF vs.\ Wiener BER at 64-QAM, $r=3/4$ (54~Mbps, floating-point).}
+\label{fig:zf_wiener_ber}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/fig_const_zf_wiener.pdf}
+\caption{Deliverable 4c: Equalized 64-QAM constellations at $\text{SNR} = 20\text{ dB}$ for ZF (left) and Wiener (right).}
+\label{fig:zf_wiener_const}
+\end{figure}
+
+\paragraph{Results discussion and equalizer decision.}
+As shown in Figure~\ref{fig:zf_wiener_ber}, Wiener outperforms ZF by \textbf{1.0--1.3~dB} across the waterfall region: at 18~dB, BER drops from $1.07\times 10^{-1}$ (ZF) to $5.12\times 10^{-2}$ (Wiener); at 20~dB, Wiener cuts BER by \textbf{$2.65\times$} ($3.68\times 10^{-3}$ vs.\ $9.75\times 10^{-3}$); and at 24~dB, Wiener reaches 0 errors while ZF still has $8.33\times 10^{-6}$. The reason is directly linked to Figure~\ref{fig:ch_response}: on the $-5.57\text{ dB}$ notch, ZF divides by a small $|H[k]|$ and amplifies noise power by $3.6\times$, spreading symbols across adjacent 64-QAM boundaries (Figure~\ref{fig:zf_wiener_const}, left, $\text{EVM} = 13.96\%$). On the other hand, Wiener limits noise blow-up (tighter blue clusters on the right, $\text{EVM} = 13.77\%$) and down-weights faded subcarriers in the Viterbi decoder. Therefore, \textbf{Wiener equalization should be chosen over ZF} for frequency-selective channels, especially at 16-QAM and 64-QAM.
+
+% ------------------------------------------------------------------------------
+% CHAPTER 4: RANDOM DATA VS. FRAME-STRUCTURED TEXT COMPARISON
+% ------------------------------------------------------------------------------
+\chapter{Random Binary vs.\ Frame-Structured Text BER Comparison}
+
+\section{Noiseless File Recovery Verification (Deliverable 4a, Float)}
+Before adding noise, \texttt{lab9\_run.m} transmitted all 152,138 bytes (153 frames) of \texttt{test\_file\_1.txt} across all eight modes in floating-point, including 20 leading silent samples on the first three frames to verify packet detection. Every mode passed with \textbf{0 bit errors, 0 byte errors, 153/153 valid SIGNAL decodes, and 0 sample sync error} (Table~\ref{tab:noiseless_float}).
+
+\begin{table}[H]
+\centering
+\caption{Deliverable 4a (float): Noiseless recovery of \texttt{test\_file\_1.txt} across all 8 rates (\texttt{lab9\_run.m}).}
+\label{tab:noiseless_float}
+\footnotesize
+\begin{tabular}{rllrrrrl}
+\toprule
+Rate (Mbps) & Mod. & Code $R$ & Bit errors & Byte errors & SIGNAL valid & Max sync err & Result \\
+\midrule
+ 6 & BPSK   & $1/2$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+ 9 & BPSK   & $3/4$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+12 & QPSK   & $1/2$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+18 & QPSK   & $3/4$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+24 & 16-QAM & $1/2$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+36 & 16-QAM & $3/4$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+48 & 64-QAM & $2/3$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+54 & 64-QAM & $3/4$ & 0 & 0 & 153 / 153 & 0 samp & PASS \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Bit Statistics, PAPR, and BER Comparison (Float)}
+To compare random binary data and ASCII text fairly, both are placed inside the exact same 1,000-byte PPDU frame (\texttt{STS + LTS + SIGNAL + DATA}) with matched noise seeds. Figure~\ref{fig:bitstats_papr} shows their bit distributions and OFDM PAPR curves, while Figure~\ref{fig:rand_vs_framed_float} and Table~\ref{tab:float_comp} compare their floating-point BER at 36~Mbps and 54~Mbps (30 frames/SNR), alongside an unframed reference that assumes an ideal known channel $H[k]$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/fig_bitstats_papr.pdf}
+\caption{Left: Bit-1 probability by bit position for random bytes vs.\ \texttt{test\_file\_1.txt}. Right: OFDM symbol PAPR CCDF at 36~Mbps (scrambler off vs.\ on).}
+\label{fig:bitstats_papr}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/fig_rand_vs_framed_float.pdf}
+\caption{Floating-point BER comparison of random binary vs.\ framed ASCII text on the same PPDU pipeline, plus an ideal unframed reference (\texttt{lab9\_run.m}).}
+\label{fig:rand_vs_framed_float}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Floating-point BER values at key SNR points (30 frames $\times$ 1,000 bytes/SNR).}
+\label{tab:float_comp}
+\footnotesize
+\begin{tabular}{rrcccc}
+\toprule
+Mode & SNR & Unframed random & Framed random & Framed text & Framed text \\
+ & (dB) & (ideal $H$) & (PPDU, scr.\ on) & (PPDU, scr.\ on) & (PPDU, scr.\ off) \\
+\midrule
+36~Mbps (16-QAM $3/4$) & 12 & $2.01\times 10^{-2}$ & $1.19\times 10^{-1}$ & $1.14\times 10^{-1}$ & $8.66\times 10^{-2}$ \\
+                       & 14 & $1.00\times 10^{-3}$ & $1.13\times 10^{-2}$ & $1.25\times 10^{-2}$ & $8.03\times 10^{-3}$ \\
+                       & 16 & $3.75\times 10^{-5}$ & $4.96\times 10^{-4}$ & $4.17\times 10^{-4}$ & $2.50\times 10^{-4}$ \\
+\midrule
+54~Mbps (64-QAM $3/4$) & 18 & $5.59\times 10^{-3}$ & $4.45\times 10^{-2}$ & $4.15\times 10^{-2}$ & $4.00\times 10^{-2}$ \\
+                       & 20 & $2.63\times 10^{-4}$ & $4.05\times 10^{-3}$ & $3.60\times 10^{-3}$ & $3.39\times 10^{-3}$ \\
+                       & 22 & $4.17\times 10^{-6}$ & $2.17\times 10^{-4}$ & $4.63\times 10^{-4}$ & $1.33\times 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results discussion and design decisions.}
+\begin{enumerate}[leftmargin=1.8em, itemsep=2pt]
+    \item \textbf{ASCII text has strong bit bias, which raises PAPR unless scrambled:} In Figure~\ref{fig:bitstats_papr} (left), random bits stay flat near $0.50$, whereas ASCII text has \textbf{bit~7 $= 0.000$} (standard 7-bit ASCII) and \textbf{bit~5 $= 0.923$} (spaces and lowercase letters). Without scrambling, this repetition pushes peak PAPR up to $11.05\text{ dB}$ (dashed red curve, right). Turning on the scrambler randomizes the text, lowers peak PAPR by $0.80\text{ dB}$ to $10.25\text{ dB}$ (dotted teal curve), and matches random binary data.
+    \item \textbf{Scrambled text matches random binary BER:} In Figure~\ref{fig:rand_vs_framed_float} and Table~\ref{tab:float_comp}, framed random bits (solid blue) and scrambled framed text (dashed teal) overlap tightly at both 36~Mbps ($1.13\times 10^{-2}$ vs.\ $1.25\times 10^{-2}$ at 14~dB) and 54~Mbps ($4.05\times 10^{-3}$ vs.\ $3.60\times 10^{-3}$ at 20~dB). Thus, \textbf{keeping the scrambler enabled guarantees consistent PHY performance regardless of file content} and protects power amplifiers from high PAPR peaks.
+    \item \textbf{Preamble channel estimation adds a real $1.2\text{--}1.5\text{ dB}$ cost:} Comparing all framed curves against the dotted purple unframed reference shows a clear $1.2\text{--}1.5\text{ dB}$ gap. This happens because estimating $\hat{H}[k]$ from two noisy LTS symbols adds $\sigma_w^2/2$ of estimation noise ($10\log_{10}(1.5) = 1.76\text{ dB}$ theoretical upper limit). Therefore, \textbf{link budgets must be evaluated using full framed LTS estimation} rather than ideal known-$H$ tests, which would be overly optimistic.
+\end{enumerate}
+
+% ------------------------------------------------------------------------------
+% CHAPTER 5: FLOATING-POINT VS. FIXED-POINT COMPARISON
+% ------------------------------------------------------------------------------
+\chapter{Floating-Point vs.\ Fixed-Point Comparison}
+
+\section{Fixed-Point Word-Length Setup}
+To test hardware-realistic precision on the exact same pipeline, \texttt{phy/ofdm\_tx.m} and \texttt{phy/ofdm\_rx.m} quantize signals using MATLAB Fixed-Point Designer (\texttt{Nearest} rounding, \texttt{Saturate} overflow) as listed in Table~\ref{tab:fxp_budget}. QAM symbols ($\le 1.08$) fit in \texttt{sfix16\_En14} ($[-2, +2)$). After the unitary IFFT ($\text{RMS}=0.901$), PAPR peaks and the $+4.58\text{ dB}$ channel gain need 3 integer bits, so \texttt{sfix16\_En12} ($[-8, +8)$) avoids all clipping while maintaining $\approx 79.3\text{ dB}$ quantization SQNR. Soft LLRs are clipped at $\pm 2.5\,\mathbb{E}[|\mathrm{LLR}|]$ and quantized to 6-bit integers ($0\dots 63$) for \texttt{vitdec(..., 'soft', 6)}.
+
+\begin{table}[H]
+\centering
+\caption{Fixed-point word-length allocation (\texttt{phy/phy\_config.m}).}
+\label{tab:fxp_budget}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrl}
+\toprule
+Processing stage & Format & WL & $I$ & Range & Step $\Delta$ / Reason \\
+\midrule
+QAM mapper \& 64-grid & \texttt{sfix16\_En14} & 16 & 1 & $[-2, +2)$ & $6.10\times 10^{-5}$ ($\max$ 64-QAM $= 1.08$) \\
+Preamble, IFFT, CP, ADC, FFT & \texttt{sfix16\_En12} & 16 & 3 & $[-8, +8)$ & $2.44\times 10^{-4}$ (PAPR + $1.7\times$ channel peak) \\
+$\hat{H}_k$, $W_k$, EQ, LLRs & \texttt{sfix16\_En12} & 16 & 3 & $[-8, +8)$ & $2.44\times 10^{-4}$ ($1/|H_k| \le 1.90$ notch) \\
+Viterbi branch metrics & \texttt{uint6} & 6 & -- & $[0, 63]$ & Adaptive clip $\pm 2.5\,\mathbb{E}[|\mathrm{LLR}|]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{\texorpdfstring{$2\times 2$}{2x2} BER Comparison: Float vs.\ Fixed on Random and Framed Text}
+First, noiseless recovery of \texttt{test\_file\_1.txt} in \texttt{sfix16} passed across all eight rates (8/8 PASS, 0 bit/byte errors, 153/153 valid SIGNAL headers, TX SQNR $= 79.1\text{--}79.7\text{ dB}$, 0 clips). Figure~\ref{fig:2x2_matrix} and Table~\ref{tab:2x2_matrix} then compare Float vs.\ Fixed (\texttt{sfix16}) on both random bits and framed text using matched seeds (20 frames/SNR) at 36~Mbps (Deliverable~4d) and 54~Mbps, while Figure~\ref{fig:all_rates_ff} compares all eight rates side by side (Deliverables~4e and~4f).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_2x2_float_vs_fixed.pdf}
+\caption{$2\times 2$ BER comparison of floating-point vs.\ fixed-point (\texttt{sfix16}) on random and framed text at 36~Mbps (left, Deliverable~4d) and 54~Mbps (right).}
+\label{fig:2x2_matrix}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{$2\times 2$ BER results on matched noise seeds (20 frames $\times$ 1,000 bytes/SNR, 0 TX clips).}
+\label{tab:2x2_matrix}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrccccc}
+\toprule
+Mode & SNR & Random & Random & Framed text & Framed text & Framed text \\
+ & (dB) & Float & Fixed (\texttt{sfix16}) & Float (scr.\ on) & Fixed (scr.\ on) & Fixed (scr.\ off) \\
+\midrule
+36~Mbps (16-QAM $3/4$) & 12 & $1.18\times 10^{-1}$ & $1.22\times 10^{-1}$ & $1.26\times 10^{-1}$ & $1.29\times 10^{-1}$ & $8.65\times 10^{-2}$ \\
+                       & 14 & $9.73\times 10^{-3}$ & $1.09\times 10^{-2}$ & $1.05\times 10^{-2}$ & $1.13\times 10^{-2}$ & $6.53\times 10^{-3}$ \\
+                       & 16 & $4.44\times 10^{-4}$ & $6.19\times 10^{-4}$ & $1.19\times 10^{-4}$ & $1.63\times 10^{-4}$ & $1.50\times 10^{-4}$ \\
+\midrule
+54~Mbps (64-QAM $3/4$) & 18 & $4.64\times 10^{-2}$ & $5.39\times 10^{-2}$ & $4.76\times 10^{-2}$ & $5.50\times 10^{-2}$ & $4.85\times 10^{-2}$ \\
+                       & 20 & $4.31\times 10^{-3}$ & $5.99\times 10^{-3}$ & $4.26\times 10^{-3}$ & $6.66\times 10^{-3}$ & $5.28\times 10^{-3}$ \\
+                       & 22 & $3.19\times 10^{-4}$ & $2.50\times 10^{-4}$ & $2.94\times 10^{-4}$ & $3.38\times 10^{-4}$ & $3.06\times 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_all_rates_float_fixed.pdf}
+\caption{Deliverables 4e and 4f: All eight IEEE 802.11a rates on framed \texttt{test\_file\_1.txt} in floating-point (left) and fixed-point \texttt{sfix16} (right).}
+\label{fig:all_rates_ff}
+\end{figure}
+
+\paragraph{Results discussion.}
+In Figure~\ref{fig:2x2_matrix}, all curves sit almost on top of each other: across both random data and framed ASCII text, \texttt{sfix16} loses \textbf{less than $0.2\text{ dB}$} compared to 64-bit \texttt{double} (at 36~Mbps / 14~dB, framed-text BER moves only from $1.05\times 10^{-2}$ to $1.13\times 10^{-2}$; at 54~Mbps / 20~dB, from $4.26\times 10^{-3}$ to $6.66\times 10^{-3}$). Figure~\ref{fig:all_rates_ff} confirms that this holds across all eight rates---every rate hits 0 errors at the exact same 2~dB SNR point in float and fixed-point.
+
+\section{Word-Length Sweep: Finding the Minimum Usable Bit Width}
+To decide how many bits hardware actually needs, \texttt{lab10\_run.m} tested 16, 12, 10, and 8 bits ($F = W - 4$) at 54~Mbps (64-QAM, $r=3/4$). Results appear in Figure~\ref{fig:wl_sweep} and Table~\ref{tab:wl_sweep}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/fig_wordlength_sweep.pdf}
+\caption{Hardware word-length sweep at 54~Mbps: BER curves (left) and measured TX SQNR (right, color-matched).}
+\label{fig:wl_sweep}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Word-length comparison at 54~Mbps (64-QAM, $r=3/4$, 15 frames/SNR; \texttt{lab10\_run.m}).}
+\label{tab:wl_sweep}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccc}
+\toprule
+Format & Frac.\ bits $F$ & Soft bits & Measured TX SQNR & BER @ 20~dB & BER @ 24~dB \\
+\midrule
+IEEE-754 \texttt{double} & 52 (mant.) & $\infty$ & $\infty$ & $3.43\times 10^{-3}$ & $0.00$ \\
+\texttt{sfix16\_En12}    & 12 & 6 & $79.33\text{ dB}$ & $4.21\times 10^{-3}$ & $8.33\times 10^{-6}$ \\
+\texttt{sfix12\_En8}     &  8 & 6 & $55.03\text{ dB}$ & $4.84\times 10^{-3}$ & $8.33\times 10^{-6}$ \\
+\texttt{sfix10\_En6}     &  6 & 6 & $43.01\text{ dB}$ & $5.85\times 10^{-3}$ & $9.17\times 10^{-5}$ \\
+\texttt{sfix8\_En4}      &  4 & 4 & $30.94\text{ dB}$ & $3.69\times 10^{-1}$ & $2.91\times 10^{-1}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results discussion and bit-width decision.}
+As expected from quantization theory, each added bit raises SQNR by $6.02\text{ dB}$ (from $30.9\text{ dB}$ at 8 bits to $79.3\text{ dB}$ at 16 bits). Both \textbf{\texttt{sfix16} and \texttt{sfix12}} track floating-point very closely (hitting $8.33\times 10^{-6}$ at 24~dB). At \textbf{\texttt{sfix10}}, quantization noise begins causing a noticeable $\approx 0.7\text{ dB}$ penalty. At \textbf{\texttt{sfix8}}, the quantization step ($\Delta = 0.0625$) is about $20\%$ of the 64-QAM spacing ($d_{\min} = 0.31$), so the BER hits a hard floor near $0.29$ and fails completely. Therefore, \textbf{12 to 16 bits is the practical design range} for an 802.11a transceiver.
+
+% ------------------------------------------------------------------------------
+% CHAPTER 6: HARDWARE CONSTRAINTS & FINAL DECISION
+% ------------------------------------------------------------------------------
+\chapter{Hardware Constraints: Why Fixed-Point Wins}
+
+Since Chapter~5 proved that 12-to-16-bit fixed-point loses less than $0.2\text{ dB}$ compared to 64-bit floating-point, the remaining question is why real Wi-Fi ASICs, FPGAs, and DSPs strongly prefer fixed-point over floating-point~\cite{mathworks_fxp,ieee754}:
+
+\begin{itemize}[leftmargin=1.6em, itemsep=1pt, topsep=2pt]
+    \item \textbf{Chip area:} Fixed-point uses simple integer adders and multipliers that fit cleanly inside single FPGA DSP blocks. IEEE-754 floating-point needs extra hardware to unpack exponents, align mantissas with barrel shifters, normalize, and round---using $4\times\text{--}6\times$ more area for 32-bit float and over $12\times$ for 64-bit double.
+    \item \textbf{Power consumption:} Narrower 12--16-bit buses and multipliers reduce switching capacitance, cutting baseband dynamic power by roughly $5\times\text{--}10\times$, which is critical for battery-powered devices.
+    \item \textbf{Speed and timing:} An 802.11a receiver must finish one 64-FFT, equalization, and 64-state Viterbi decode every $4.0~\mu\text{s}$. Fixed-point operations finish in 1--2 clock cycles (versus 5--12 cycles for floating-point pipelines), and 6-bit soft metrics keep the Viterbi feedback loop fast.
+    \item \textbf{Memory (SRAM):} Storing complex samples in 16-bit fixed-point uses $4\times$ less memory than 64-bit double ($2\times$ less than 32-bit float), and 6-bit soft LLRs shrink the deinterleaver/Viterbi buffer by more than $10\times$.
+    \item \textbf{No wasted precision:} Real analog front-ends (10--12-bit ADCs and RF noise) already cap practical SNR around $30\text{--}35\text{ dB}$, so floating-point's huge dynamic range gives no real BER gain once fixed-point SQNR exceeds $55\text{ dB}$. Also, because LTS values are $\pm 1$, dividing by $L_{\text{ref}}[k]$ in hardware is just a sign flip (no divider needed).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Hardware cost vs.\ measured 54~Mbps link performance across arithmetic formats (\texttt{lab10\_run.m}; hardware scaling from~\cite{mathworks_fxp,ieee754}).}
+\label{tab:hw_summary}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
+\toprule
+Representation & Memory per & Relative MAC & Relative & Measured TX & 54~Mbps BER \\
+ & complex samp. & area / LUTs & power & SQNR (dB) & loss vs.\ float \\
+\midrule
+IEEE-754 \texttt{double} (64-b) & 128 bits & $12\times\text{--}16\times$ & $10\times\text{--}15\times$ & $\infty$ & Baseline ($0\text{ dB}$) \\
+IEEE-754 \texttt{single} (32-b) &  64 bits & $4\times\text{--}6\times$   & $4\times\text{--}6\times$   & $>140$ & $\approx 0\text{ dB}$ \\
+Fixed \texttt{sfix16\_En12} + 6-b Vit. & 32 bits & $1.0\times$ (1 DSP) & $1.0\times$ & 79.3 & $<0.2\text{ dB}$ \\
+Fixed \texttt{sfix12\_En8} + 6-b Vit.  & 24 bits & $\approx 0.65\times$ & $\approx 0.60\times$ & 55.0 & $\approx 0.2\text{ dB}$ \\
+Fixed \texttt{sfix10\_En6} + 6-b Vit.  & 20 bits & $\approx 0.50\times$ & $\approx 0.45\times$ & 43.0 & $\approx 0.7\text{ dB}$ \\
+Fixed \texttt{sfix8\_En4} + 4-b Vit.   & 16 bits & $\approx 0.35\times$ & $\approx 0.30\times$ & 30.9 & Fails (floor $\approx 0.29$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Summary of Engineering Decisions}
+Combining all simulations across Labs~8, 9, and~10 leads to four clear recommendations for implementing an IEEE~802.11a transceiver:
+\begin{enumerate}[leftmargin=1.8em, itemsep=1pt, topsep=2pt]
+    \item \textbf{Mode selection:} Match modulation and code rate to channel SNR, and skip 9~Mbps in favor of 12~Mbps (QPSK $r=1/2$), which delivers both higher throughput and $\approx 1\text{ dB}$ lower BER.
+    \item \textbf{Equalizer:} Choose \textbf{unbiased Wiener equalization with $|\hat{H}_k|^2$-weighted soft LLRs} over ZF to gain $1.0\text{--}1.3\text{ dB}$ ($2.65\times$ lower BER at 54~Mbps / 20~dB) on frequency-selective channels.
+    \item \textbf{Framing and scrambling:} Keep the \textbf{$x^7+x^4+1$ scrambler active} (with tail-only zeroing) so real ASCII files match random-data BER and avoid PAPR spikes, and budget an extra $1.2\text{--}1.5\text{ dB}$ for real LTS channel estimation.
+    \item \textbf{Hardware arithmetic:} Implement the baseband in \textbf{\texttt{sfix12} to \texttt{sfix16} fixed-point with 6-bit soft Viterbi} (\texttt{sfix16} for extra safety margin, or \texttt{sfix12} for minimum area and power) rather than floating-point, trading $<0.2\text{ dB}$ in BER for huge savings in area, power, latency, and memory.
+\end{enumerate}
+
+% ==============================================================================
+% REFERENCES
+% ==============================================================================
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{References}
+
+\bibitem{ieee80211a}
+IEEE Std 802.11a-1999, \textit{Part 11: Wireless LAN Medium Access Control (MAC) and Physical Layer (PHY) Specifications: High-Speed Physical Layer in the 5~GHz Band}, IEEE, 1999.
+
+\bibitem{goldsmith}
+A.~Goldsmith, \textit{Wireless Communications}, Ch.~12: ``Multicarrier Modulation,'' Cambridge University Press, 2005.
+
+\bibitem{handout}
+M.~Abdelaziz, A.~Tarek, and A.~Shehata, \textit{CIE 478: Implementation of IEEE 802.11a WLAN Physical Layer (OFDM) --- Labs 8, 9 \& 10}, University of Science and Technology, Zewail City.
+
+\bibitem{mathworks_fxp}
+MathWorks, \textit{Fixed-Point Designer Documentation (R2026a): Benefits of Fixed-Point Hardware}, MathWorks Inc., Natick, MA, 2026.
+
+\bibitem{ieee754}
+IEEE Std 754-2019, \textit{IEEE Standard for Floating-Point Arithmetic}, IEEE, Jul.\ 2019.
+
+\end{thebibliography}
+
+\end{document}
